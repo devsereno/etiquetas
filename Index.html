@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gerador de Etiquetas - Galpão</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area { position: absolute; left: 0; top: 0; width: 100%; }
+      .no-print { display: none !important; }
+      .label {
+        page-break-inside: avoid;
+        break-inside: avoid;
+        margin: 0 !important;
+        box-shadow: none !important;
+      }
+    }
+
+    .label {
+      width: 100mm;
+      height: 50mm;
+      border: 1px solid #333;
+      background: white;
+      color: black;
+      font-family: Arial, sans-serif;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+
+    /* Modelo 1 - Estilo da foto */
+    .modelo-foto .header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: bold;
+      padding: 3px 6px;
+      border-bottom: 1px solid #000;
+    }
+    .modelo-foto .produto {
+      font-size: 13px;
+      font-weight: bold;
+      text-align: center;
+      padding: 2px 4px;
+      border-bottom: 1px solid #000;
+    }
+    .modelo-foto .locais {
+      display: flex;
+      font-size: 10px;
+      font-weight: bold;
+      text-align: center;
+      border-bottom: 1px solid #000;
+    }
+    .modelo-foto .locais div {
+      flex: 1;
+      padding: 2px;
+      border-right: 1px solid #000;
+    }
+    .modelo-foto .locais div:last-child { border-right: none; }
+    .modelo-foto .corpo {
+      display: flex;
+      height: 28mm;
+    }
+    .modelo-foto .esq {
+      width: 35%;
+      border-right: 1px solid #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2px;
+    }
+    .modelo-foto .dir {
+      width: 65%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+      font-weight: 900;
+      letter-spacing: -2px;
+    }
+
+    /* Modelo 2 - Pulmão / Picking (como você pediu) */
+    .modelo-pulmao {
+      display: flex;
+      flex-direction: column;
+    }
+    .modelo-pulmao .tipo {
+      background: #111;
+      color: white;
+      text-align: center;
+      font-size: 14px;
+      font-weight: bold;
+      padding: 4px;
+      letter-spacing: 1px;
+    }
+    .modelo-pulmao .apto-box {
+      height: 55%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 52px;
+      font-weight: 900;
+      border-bottom: 2px solid #000;
+    }
+    .modelo-pulmao .barra {
+      height: 30%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 8px;
+    }
+    .modelo-pulmao .info {
+      position: absolute;
+      bottom: 2px;
+      left: 6px;
+      font-size: 9px;
+      color: #444;
+    }
+
+    /* Modelo 3 - Compacto */
+    .modelo-compacto .topo {
+      background: #1e40af;
+      color: white;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: bold;
+      display: flex;
+      justify-content: space-between;
+    }
+    .modelo-compacto .meio {
+      display: flex;
+      height: calc(100% - 28px);
+    }
+    .modelo-compacto .apto {
+      width: 45%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 42px;
+      font-weight: 900;
+      border-right: 1px solid #ccc;
+    }
+    .modelo-compacto .resto {
+      width: 55%;
+      padding: 6px;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+    }
+  </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+
+  <!-- CONTROLES (não imprime) -->
+  <div class="no-print max-w-6xl mx-auto p-4 space-y-6">
+    <h1 class="text-2xl font-bold text-center text-yellow-400">Gerador de Etiquetas - Galpão Logístico</h1>
+
+    <!-- Importação -->
+    <div class="bg-gray-800 rounded-xl p-5 space-y-4">
+      <h2 class="font-semibold text-lg">1. Importar Dados</h2>
+      <div class="flex flex-wrap gap-3">
+        <label class="cursor-pointer bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-2 px-5 rounded-lg">
+          Importar CSV
+          <input type="file" id="csvInput" accept=".csv" class="hidden" />
+        </label>
+        <label class="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-5 rounded-lg">
+          Importar Imagem
+          <input type="file" id="imgInput" accept="image/*" class="hidden" />
+        </label>
+        <label class="cursor-pointer bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-5 rounded-lg">
+          Importar PDF
+          <input type="file" id="pdfInput" accept=".pdf" class="hidden" />
+        </label>
+        <button onclick="carregarExemplo()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-5 rounded-lg">
+          Carregar Dados de Exemplo
+        </button>
+      </div>
+      <p class="text-sm text-gray-400">CSV é o método mais confiável. Imagem e PDF só anexam o arquivo (sem OCR).</p>
+    </div>
+
+    <!-- Tabela de dados -->
+    <div class="bg-gray-800 rounded-xl p-5">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="font-semibold text-lg">2. Dados das Etiquetas</h2>
+        <button onclick="adicionarLinha()" class="text-sm bg-gray-700 hover:bg-gray-600 px-3 py-1 rounded">+ Linha</button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm" id="tabela">
+          <thead>
+            <tr class="text-left text-gray-400 border-b border-gray-600">
+              <th class="py-2">Código</th>
+              <th>Rua</th>
+              <th>Prédio</th>
+              <th>Nível</th>
+              <th>Apto</th>
+              <th>Tipo</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Modelos -->
+    <div class="bg-gray-800 rounded-xl p-5">
+      <h2 class="font-semibold text-lg mb-3">3. Modelo da Etiqueta</h2>
+      <div class="flex flex-wrap gap-4">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="modelo" value="foto" checked class="w-4 h-4" />
+          <span>Estilo da Foto (com produto + local)</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="modelo" value="pulmao" class="w-4 h-4" />
+          <span>Pulmão / Picking (Apto grande + barra)</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="radio" name="modelo" value="compacto" class="w-4 h-4" />
+          <span>Compacto</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Botões de ação -->
+    <div class="flex flex-wrap gap-3 justify-center">
+      <button onclick="gerarPreview()" class="bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-3 px-8 rounded-xl text-lg">
+        Gerar Pré-visualização
+      </button>
+      <button onclick="imprimirTodas()" class="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-8 rounded-xl text-lg">
+        Imprimir Todas as Etiquetas
+      </button>
+    </div>
+  </div>
+
+  <!-- ÁREA DE IMPRESSÃO / PREVIEW -->
+  <div id="print-area" class="max-w-6xl mx-auto p-4">
+    <h2 class="no-print text-xl font-bold mb-4 text-center text-yellow-400">Pré-visualização das Etiquetas</h2>
+    <div id="preview" class="flex flex-wrap gap-6 justify-center"></div>
+  </div>
+
+  <script>
+    // Dados iniciais vazios
+    let dados = [];
+
+    // Carregar exemplo real da tabela anterior
+    function carregarExemplo() {
+      dados = [
+        { codigo: "11171", rua: "1", predio: "4", nivel: "1", apto: "1", tipo: "PULMÃO" },
+        { codigo: "11172", rua: "1", predio: "4", nivel: "1", apto: "1", tipo: "PULMÃO" },
+        { codigo: "12469", rua: "1", predio: "4", nivel: "1", apto: "2", tipo: "PULMÃO" },
+        { codigo: "12470", rua: "1", predio: "4", nivel: "1", apto: "2", tipo: "PULMÃO" },
+        { codigo: "11365", rua: "1", predio: "4", nivel: "1", apto: "2", tipo: "PULMÃO" },
+        { codigo: "11366", rua: "1", predio: "4", nivel: "1", apto: "2", tipo: "PULMÃO" },
+        { codigo: "11368", rua: "1", predio: "4", nivel: "1", apto: "3", tipo: "PULMÃO" },
+        { codigo: "11369", rua: "1", predio: "4", nivel: "1", apto: "3", tipo: "PULMÃO" }
+      ];
+      renderTabela();
+      gerarPreview();
+    }
+
+    function renderTabela() {
+      const tbody = document.getElementById("tbody");
+      tbody.innerHTML = "";
+      dados.forEach((d, i) => {
+        const tr = document.createElement("tr");
+        tr.className = "border-b border-gray-700";
+        tr.innerHTML = `
+          <td class="py-2"><input value="\( {d.codigo}" onchange="dados[ \){i}].codigo=this.value" class="bg-gray-700 rounded px-2 py-1 w-24"></td>
+          <td><input value="\( {d.rua}" onchange="dados[ \){i}].rua=this.value" class="bg-gray-700 rounded px-2 py-1 w-14"></td>
+          <td><input value="\( {d.predio}" onchange="dados[ \){i}].predio=this.value" class="bg-gray-700 rounded px-2 py-1 w-14"></td>
+          <td><input value="\( {d.nivel}" onchange="dados[ \){i}].nivel=this.value" class="bg-gray-700 rounded px-2 py-1 w-14"></td>
+          <td><input value="\( {d.apto}" onchange="dados[ \){i}].apto=this.value" class="bg-gray-700 rounded px-2 py-1 w-14"></td>
+          <td><input value="\( {d.tipo}" onchange="dados[ \){i}].tipo=this.value" class="bg-gray-700 rounded px-2 py-1 w-28"></td>
+          <td><button onclick="dados.splice(${i},1); renderTabela()" class="text-red-400 hover:text-red-300">✕</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function adicionarLinha() {
+      dados.push({ codigo: "", rua: "", predio: "", nivel: "", apto: "", tipo: "PULMÃO" });
+      renderTabela();
+    }
+
+    // CSV
+    document.getElementById("csvInput").addEventListener("change", function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const text = ev.target.result;
+        const lines = text.trim().split("\n");
+        dados = [];
+        // pula cabeçalho se existir
+        const start = lines[0].toLowerCase().includes("codigo") ? 1 : 0;
+        for (let i = start; i < lines.length; i++) {
+          const cols = lines[i].split(/[,;]/);
+          if (cols.length >= 5) {
+            dados.push({
+              codigo: cols[0].trim(),
+              rua: cols[1].trim(),
+              predio: cols[2].trim(),
+              nivel: cols[3].trim(),
+              apto: cols[4].trim(),
+              tipo: (cols[5] || "PULMÃO").trim()
+            });
+          }
+        }
+        renderTabela();
+        gerarPreview();
+      };
+      reader.readAsText(file);
+    });
+
+    // Imagem e PDF só mostram nome (sem OCR)
+    document.getElementById("imgInput").addEventListener("change", e => {
+      alert("Imagem recebida: " + e.target.files[0].name + "\n\nOCR não é confiável neste tipo de tabela.\nUse CSV ou preencha manualmente.");
+    });
+    document.getElementById("pdfInput").addEventListener("change", e => {
+      alert("PDF recebido: " + e.target.files[0].name + "\n\nUse CSV para melhor resultado.");
+    });
+
+    function gerarPreview() {
+      const modelo = document.querySelector('input[name="modelo"]:checked').value;
+      const preview = document.getElementById("preview");
+      preview.innerHTML = "";
+
+      dados.forEach((d, idx) => {
+        const div = document.createElement("div");
+        div.className = "label " + (modelo === "foto" ? "modelo-foto" : modelo === "pulmao" ? "modelo-pulmao" : "modelo-compacto");
+
+        if (modelo === "foto") {
+          div.innerHTML = `
+            <div class="header">
+              <span>${d.codigo}</span>
+              <span>LOCAL</span>
+              <span>${d.codigo}</span>
+            </div>
+            <div class="produto">${d.tipo} - RUA ${d.rua} PRÉDIO ${d.predio}</div>
+            <div class="locais">
+              <div>RUA<br>${d.rua}</div>
+              <div>PRÉDIO<br>${d.predio}</div>
+              <div>NÍVEL<br>${d.nivel}</div>
+              <div>APTO</div>
+            </div>
+            <div class="corpo">
+              <div class="esq">
+                <svg id="bc${idx}"></svg>
+              </div>
+              <div class="dir">${d.apto}</div>
+            </div>
+          `;
+        } else if (modelo === "pulmao") {
+          div.innerHTML = `
+            <div class="tipo">${d.tipo || "PULMÃO"}</div>
+            <div class="apto-box">${d.apto}</div>
+            <div class="barra"><svg id="bc${idx}"></svg></div>
+            <div class="info">Rua ${d.rua} • Prédio ${d.predio} • Nível ${d.nivel} • Cód: ${d.codigo}</div>
+          `;
+        } else {
+          div.innerHTML = `
+            <div class="topo">
+              <span>${d.tipo || "PULMÃO"}</span>
+              <span>${d.codigo}</span>
+            </div>
+            <div class="meio">
+              <div class="apto">${d.apto}</div>
+              <div class="resto">
+                <div>Rua: <b>${d.rua}</b></div>
+                <div>Prédio: <b>${d.predio}</b></div>
+                <div>Nível: <b>${d.nivel}</b></div>
+                <svg id="bc${idx}" style="margin-top:4px"></svg>
+              </div>
+            </div>
+          `;
+        }
+        preview.appendChild(div);
+
+        // Gera o código de barras
+        setTimeout(() => {
+          try {
+            JsBarcode(`#bc${idx}`, d.codigo, {
+              format: "CODE128",
+              width: 1.4,
+              height: 32,
+              displayValue: false,
+              margin: 0
+            });
+          } catch(e) {}
+        }, 50);
+      });
+    }
+
+    function imprimirTodas() {
+      if (dados.length === 0) {
+        alert("Nenhum dado para imprimir!");
+        return;
+      }
+      gerarPreview();
+      setTimeout(() => window.print(), 300);
+    }
+
+    // Inicia com exemplo
+    carregarExemplo();
+  </script>
+</body>
+</html>
